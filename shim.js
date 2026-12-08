@@ -174,5 +174,53 @@ function boot(){
   };
   go().then(inject).catch(function(e){if(e&&e.message==='moved')return;askUrl('❌ '+(e&&e.message||e));});
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+/* ===== 📲 প্রথমবার: আগে অ্যাপ Install, তারপর খোলা =====
+   • Install হয়ে গেলে (বা Install করা অ্যাপ থেকে খুললে) এই পাতা আর আসে না — সরাসরি অ্যাপ খোলে
+   • Chrome / Edge (Android, Windows, Mac): "📲 Install" বোতাম → অ্যাপ Install, Desktop / Home screen-এ আইকন
+   • iPhone / iPad (Safari) ও অন্য Browser: কীভাবে Install করবেন লেখা দেখায় */
+var DEFER=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();DEFER=e;var b=document.getElementById('offlInst');if(b){b.disabled=false;b.style.opacity='1';}var w=document.getElementById('offlInstWait');if(w)w.style.display='none';});
+window.addEventListener('appinstalled',function(){LS('inst','1');instDone();});
+function isApp(){try{return window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: window-controls-overlay)').matches||window.matchMedia('(display-mode: minimal-ui)').matches||window.navigator.standalone===true;}catch(e){return false;}}
+function platform(){var u=navigator.userAgent||'';
+  if(/iPhone|iPad|iPod/i.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return 'ios';
+  if(/Android/i.test(u))return /SamsungBrowser/i.test(u)?'samsung':(/Firefox/i.test(u)?'ffa':'android');
+  if(/Firefox/i.test(u))return 'ff';return 'desk';}
+var BTN='display:inline-block;border:0;border-radius:14px;padding:16px 30px;font:700 20px Arial,sans-serif;color:#fff;background:#16a34a;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)';
+var SMALL='display:inline-block;margin-top:18px;background:none;border:0;color:#555;text-decoration:underline;font:14px Arial,sans-serif;cursor:pointer';
+function howTo(){var p=platform();
+  if(p==='ios')return 'iPhone / iPad-এ: নিচের <b>Share (⬆️)</b> বোতাম চাপুন → <b>"Add to Home Screen" (হোম স্ক্রিনে যোগ করুন)</b> → <b>Add</b>।<br>Safari-তে খুলে করবেন (Chrome-এ নয়)।';
+  if(p==='samsung')return 'Samsung Internet-এ: নিচের <b>☰ Menu</b> → <b>"Add page to" → "Home screen"</b>।';
+  if(p==='android'||p==='ffa')return 'উপরে ডান দিকে <b>⋮ (তিন বিন্দু)</b> চাপুন → <b>"Install app"</b> বা <b>"Add to Home screen"</b> → <b>Install</b>।';
+  if(p==='ff')return 'Firefox-এ অ্যাপ Install হয় না — এই Link <b>Google Chrome</b> বা <b>Microsoft Edge</b>-এ খুলুন, তারপর Install চাপুন।';
+  return 'Address bar-এর ডান দিকে <b>Install আইকন (🖥️⬇ বা ⊕)</b> চাপুন → <b>Install</b>।<br>অথবা <b>⋮ Menu</b> → <b>"Install '+(CFG.name||'app')+'"</b> / <b>"Apps → Install this site as an app"</b>।';}
+function instDone(){
+  bootMsg('<div style="font-size:54px">✅</div><h2>'+(CFG.name||'')+' — Install হয়েছে</h2>'+
+    '<p style="font-size:16px;line-height:1.6">এখন থেকে <b>'+(platform()==='desk'?'Desktop / Start Menu':'Home screen')+'</b>-এর অ্যাপ আইকনে চাপ দিয়ে খুলবেন।</p>'+
+    '<button type="button" id="offlOpen" style="'+BTN+'">▶ এখনই খুলুন</button>');
+  var o=document.getElementById('offlOpen');if(o)o.onclick=function(){boot();};
+}
+function gate(){
+  if('serviceWorker' in navigator){try{navigator.serviceWorker.register(CFG.sw||'../sw.js');}catch(e){}}
+  if(isApp()||LS('inst')==='1'){boot();return;}
+  bootMsg('<div style="font-size:54px">📲</div><h2 style="margin:6px 0">'+(CFG.name||'')+'</h2>'+
+    '<p style="font-size:16px;line-height:1.6;max-width:560px;margin:8px auto">প্রথমবার: আগে অ্যাপটি এই '+(platform()==='desk'?'Computer':'Mobile')+'-এ <b>Install</b> করুন।<br>Install হলে '+(platform()==='desk'?'Desktop':'Home screen')+'-এ অ্যাপের আইকন চলে আসবে — পরের বার থেকে সেখান থেকেই খুলবেন।</p>'+
+    '<button type="button" id="offlInst" style="'+BTN+';opacity:.55" '+(DEFER?'':'disabled')+'>📲 Install</button>'+
+    '<div id="offlInstWait" style="font-size:13px;color:#666;margin-top:8px">'+(DEFER?'':'⏳ একটু অপেক্ষা করুন…')+'</div>'+
+    '<div id="offlHow" style="display:none;max-width:560px;margin:14px auto;padding:12px 14px;border:1px solid #fde68a;background:#fffbeb;border-radius:10px;font-size:15px;line-height:1.7;text-align:left"></div>'+
+    '<br><button type="button" id="offlSkip" style="'+SMALL+'">এবার Install ছাড়াই Browser-এ খুলুন</button>');
+  var b=document.getElementById('offlInst');if(DEFER&&b)b.style.opacity='1';
+  b.onclick=function(){
+    if(!DEFER){showHow();return;}
+    var d=DEFER;DEFER=null;d.prompt();
+    (d.userChoice||Promise.resolve({})).then(function(c){if(c&&c.outcome==='accepted'){LS('inst','1');instDone();}else{b.style.opacity='.55';b.disabled=true;showHow(true);}});
+  };
+  document.getElementById('offlSkip').onclick=function(){boot();};
+  var showHow=function(cancelled){var h=document.getElementById('offlHow'),w=document.getElementById('offlInstWait');if(w)w.style.display='none';
+    if(b){b.disabled=false;b.style.opacity='1';}
+    if(h){h.style.display='block';h.innerHTML=(cancelled?'Install বাতিল হয়েছে। আবার করতে: ':'')+howTo()+'<br><span style="font-size:13px;color:#666">আগেই Install করা থাকলে '+(platform()==='desk'?'Desktop / Start Menu':'Home screen')+'-এর আইকন থেকে খুলুন।</span>';}};
+  /* Install বোতাম তৈরি না হলে (iPhone, Firefox, বা আগেই Install করা) — কীভাবে করবেন দেখানো */
+  setTimeout(function(){if(!DEFER&&document.getElementById('offlInst'))showHow();},platform()==='ios'||platform()==='ff'?200:3500);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',gate);else gate();
 })();
