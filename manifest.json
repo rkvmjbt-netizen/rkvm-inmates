@@ -1,12 +1,12 @@
 {
  "id": "./",
- "name": "RKVM Boys Attendance",
- "short_name": "Boys Att",
+ "name": "INMATES DATABASE",
+ "short_name": "INMATES",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#ffffff",
- "theme_color": "#0f766e",
+ "background_color": "#fff5f5",
+ "theme_color": "#c62828",
  "icons": [
   {
    "src": "icon-192.png",
