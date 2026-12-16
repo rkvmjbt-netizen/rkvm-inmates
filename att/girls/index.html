@@ -1,0 +1,167 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RKVM Girls Attendance</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#be185d"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-title" content="Girls Att"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans Bengali","Hind Siliguri",Arial,sans-serif;background:#f1f5f9;color:#1e293b;font-size:15px}
+.w{max-width:1100px;margin:0 auto;padding:10px}
+.hd{background:#be185d;color:#fff;border-radius:12px;padding:12px 14px;text-align:center}
+.hd h1{margin:0;font-size:20px}.hd div{font-size:14px;opacity:.9;margin-top:2px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-top:10px;box-shadow:0 1px 5px #0002}
+label{display:block;font-weight:700;font-size:13px;margin:4px 0 3px;color:#475569}
+input,select{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;background:#fff}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+.btn{display:inline-block;border:0;border-radius:6px;padding:10px 18px;font-size:15px;font-weight:700;color:#fff;background:#be185d;cursor:pointer}
+.btn.srch{background:#16a34a;width:46px;padding:9px 0;font-size:18px}
+.msg{margin-top:8px;font-weight:700}.err{color:#b91c1c}.ok{color:#166534}
+.tw{overflow:auto;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{background:#f8fafc;text-align:left;padding:10px 8px;border-bottom:2px solid #e2e8f0;white-space:nowrap}
+td{padding:8px;border-bottom:1px solid #e2e8f0;vertical-align:middle}
+td.pic img,td.pic span{width:44px;height:44px;border-radius:50%;object-fit:cover;display:inline-block;background:#cbd5e1;color:#fff;text-align:center;line-height:44px;font-weight:700;font-size:18px}
+td input.pr{width:80px;text-align:center;padding:7px 4px}
+td input.pr.bad{border-color:#dc2626;background:#fee2e2}
+td.ab{font-weight:700;color:#b91c1c}
+.sub{text-align:center;padding:14px 0 4px}
+.hid{display:none}
+.note{font-size:13px;color:#64748b;margin-top:6px}
+@media(max-width:640px){th.hm,td.hm{display:none}}
+</style></head><body><div id="gate" class="w" style="display:none;text-align:center;padding-top:10vh"></div><div class="w" id="app" style="display:none">
+<div class="hd"><h1>📝 Student Attendance — <span id="secT"></span></h1><div id="ttl"></div></div>
+<div class="card" id="c1">
+  <div class="row"><div><label>আপনার নাম</label><input id="by" placeholder="আপনার নাম"></div>
+  <div><label>Code</label><input id="code" autocomplete="off" placeholder="অফিস থেকে দেওয়া Code"></div>
+  <div><button class="btn" id="go1">এগিয়ে যান ➜</button></div></div>
+  <div class="msg" id="m1"></div>
+</div>
+<div class="card hid" id="c2">
+  <div class="row">
+    <div><label>Select Class</label><select id="cls"></select></div>
+    <div><label>Select Year</label><select id="yr"></select></div>
+    <div><label>Select Month</label><select id="mon"></select></div>
+    <div><button class="btn srch" id="go2" title="তালিকা আনুন">🔍</button></div>
+  </div>
+  <div class="msg" id="m2"></div>
+</div>
+<div class="card hid" id="c3">
+  <div id="info" style="font-weight:700"></div>
+  <div class="note">প্রত্যেক ছাত্র এই মাসে কত দিন উপস্থিত ছিল (Present) সেই সংখ্যাটা লিখুন — Absent নিজে থেকে হিসেব হবে।</div>
+  <div class="tw"><table><thead><tr><th>Picture</th><th>Student Name</th><th class="hm">Class</th><th class="hm">Year</th><th class="hm">Month</th><th>Present</th><th>Absent</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="sub"><button class="btn" id="send">Submit</button><div class="msg" id="m3"></div></div>
+</div>
+</div>
+<script>
+/* ===== GitHub-এ চলার ব্যবস্থা: Apps Script-এর Link খুঁজে নেওয়া + google.script.run-এর বদলে fetch ===== */
+var EXEC='';
+function lsG(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsS(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function findExec(){
+  var ok=function(u){return /^https:\/\/script\.google\.com\/macros\/s\/[-\w]+\/exec$/.test(u||'');};
+  var q='';try{q=new URLSearchParams(location.search).get('u')||'';}catch(e){}
+  if(ok(q)){lsS('ATT_EXEC',q);return Promise.resolve(q);}
+  var tryF=function(path){return fetch(path,{cache:'no-cache'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/url\s*:\s*['"](https:\/\/script\.google\.com\/macros\/s\/[-\w]+\/exec)['"]/.exec(t||'');return m?m[1]:'';}).catch(function(){return '';});};
+  return tryF('../../index.html').then(function(u){return u||tryF('../../inmates.html');}).then(function(u){
+    if(!u)u=lsG('OFFL_inmates_url')||'';
+    if(ok(u)){lsS('ATT_EXEC',u);return u;}
+    u=lsG('ATT_EXEC')||'';if(ok(u))return u;
+    throw new Error('Apps Script-এর Link পাওয়া যায়নি — অফিসে জানান।');
+  });
+}
+function post(fn,arg){
+  return fetch(EXEC,{method:'POST',body:JSON.stringify({fn:fn,args:[arg]}),headers:{'Content-Type':'text/plain;charset=utf-8'},redirect:'follow'})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(j){if(!j||!j.ok)throw new Error((j&&j.e)||'Server-এর উত্তর বোঝা গেল না');return j.r;});
+}
+window.google={script:{run:(function(){
+  function mk(){var ok=function(){},bad=function(){};var px=new Proxy({},{get:function(t,k){
+    if(k==='withSuccessHandler')return function(h){ok=h;return px;};
+    if(k==='withFailureHandler')return function(h){bad=h;return px;};
+    if(k==='withUserObject')return function(){return px;};
+    return function(arg){(EXEC?Promise.resolve():findExec().then(function(u){EXEC=u;})).then(function(){return post(k,arg);}).then(function(r){ok(r);}).catch(function(e){bad(navigator.onLine===false?new Error('নেট নেই — নেট চালু করে আবার চেষ্টা করুন।'):e);});};
+  }});return px;}
+  return new Proxy({},{get:function(t,k){return mk()[k];}});
+})()}};
+
+/* ===== 📲 প্রথমবার: আগে Install, তারপর কাজ ===== */
+var DEFER=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();DEFER=e;var b=document.getElementById('gInst');if(b){b.style.opacity='1';}var w=document.getElementById('gWait');if(w)w.style.display='none';});
+window.addEventListener('appinstalled',function(){lsS('ATT_INST_'+SEC,'1');gDone();});
+function isApp(){try{return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true;}catch(e){return false;}}
+function plat(){var u=navigator.userAgent||'';if(/iPhone|iPad|iPod/i.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return 'ios';if(/Android/i.test(u))return /SamsungBrowser/i.test(u)?'samsung':'android';return 'desk';}
+function howTo(){var p=plat();
+  if(p==='ios')return 'iPhone / iPad-এ: নিচের <b>Share (⬆️)</b> বোতাম → <b>"Add to Home Screen"</b> → <b>Add</b>। (Safari-তে খুলে করবেন)';
+  if(p==='samsung')return 'Samsung Internet-এ: নিচের <b>☰ Menu</b> → <b>"Add page to" → "Home screen"</b>।';
+  if(p==='android')return 'উপরে ডান দিকে <b>⋮ (তিন বিন্দু)</b> → <b>"Install app"</b> বা <b>"Add to Home screen"</b> → <b>Install</b>।<br>(WhatsApp-এর ভেতরে খুললে আগে ⋮ → <b>"Open in Chrome"</b> করুন)';
+  return 'Address bar-এর ডান দিকে <b>Install আইকন (⊕)</b> চাপুন → <b>Install</b>।';}
+function gShow(on){document.getElementById('gate').style.display=on?'block':'none';document.getElementById('app').style.display=on?'none':'block';}
+function gDone(){gShow(true);document.getElementById('gate').innerHTML='<div style="font-size:54px">✅</div><h2>Install হয়েছে</h2><p style="font-size:16px;line-height:1.6">এখন থেকে <b>'+(plat()==='desk'?'Desktop':'Home screen')+'</b>-এ <b>'+APPNAME+'</b> আইকনে চাপ দিয়ে খুলবেন।</p><button class="btn" style="font-size:18px;padding:14px 26px" onclick="gShow(false)">▶ এখনই খুলুন</button>';}
+function gate(){
+  if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
+  if(isApp()||lsG('ATT_INST_'+SEC)==='1'){gShow(false);return;}
+  gShow(true);
+  var g=document.getElementById('gate');
+  g.innerHTML='<div style="font-size:54px">📲</div><h2 style="margin:6px 0">'+APPNAME+'</h2>'
+    +'<p style="font-size:16px;line-height:1.6">প্রথমবার: আগে অ্যাপটি এই '+(plat()==='desk'?'Computer':'Mobile')+'-এ <b>Install</b> করুন।<br>Install হলে '+(plat()==='desk'?'Desktop':'Home screen')+'-এ অ্যাপের আইকন চলে আসবে — তারপর সেখান থেকে খুলে Attendance দেবেন।</p>'
+    +'<button class="btn" id="gInst" style="font-size:20px;padding:16px 30px;background:#16a34a;opacity:'+(DEFER?1:.55)+'">📲 Install</button>'
+    +'<div id="gWait" style="font-size:13px;color:#666;margin-top:8px">'+(DEFER?'':'⏳ একটু অপেক্ষা করুন…')+'</div>'
+    +'<div id="gHow" style="display:none;margin:14px auto;padding:12px 14px;border:1px solid #fde68a;background:#fffbeb;border-radius:10px;font-size:15px;line-height:1.7;text-align:left"></div>'
+    +'<button id="gSkip" style="display:none;margin-top:16px;background:none;border:0;color:#555;text-decoration:underline;font-size:14px;cursor:pointer">Install হচ্ছে না? Browser-এই খুলুন</button>';
+  var b=document.getElementById('gInst');
+  var how=function(c){var h=document.getElementById('gHow'),w=document.getElementById('gWait');if(w)w.style.display='none';b.style.opacity='1';h.style.display='block';h.innerHTML=(c?'Install বাতিল হয়েছে। আবার করতে: ':'')+howTo();document.getElementById('gSkip').style.display='inline-block';};
+  b.onclick=function(){if(!DEFER){how();return;}var d=DEFER;DEFER=null;d.prompt();(d.userChoice||Promise.resolve({})).then(function(c){if(c&&c.outcome==='accepted'){lsS('ATT_INST_'+SEC,'1');gDone();}else how(true);});};
+  document.getElementById('gSkip').onclick=function(){gShow(false);};
+  setTimeout(function(){if(!DEFER&&document.getElementById('gInst'))how();},plat()==='ios'?200:3500);
+}
+
+var SEC='GIRLS',APPNAME='RKVM Girls Attendance',G=null,R=null,MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function msg(id,t,ok){var e=$(id);e.className='msg '+(ok?'ok':'err');e.textContent=t||'';}
+function call(fn,arg,ok,mid,btn){if(btn)btn.disabled=true;msg(mid,'⏳ অপেক্ষা করুন…',true);
+  google.script.run.withSuccessHandler(function(r){if(btn)btn.disabled=false;msg(mid,'');ok(r);}).withFailureHandler(function(e){if(btn)btn.disabled=false;msg(mid,(e&&e.message)||String(e));})[fn](arg);}
+$('secT').textContent=SEC==='GIRLS'?'Girls':'Boys';
+try{$('by').value=localStorage.getItem('atl_by')||'';$('code').value=localStorage.getItem('atl_code_'+SEC)||'';}catch(e){}
+(function(){var d=new Date(),y=d.getFullYear(),h='';for(var i=y-1;i<=y+1;i++)h+='<option'+(i===y?' selected':'')+'>'+i+'</option>';$('yr').innerHTML=h;
+  h='';MN.forEach(function(n,i){h+='<option value="'+(i+1)+'"'+(i===d.getMonth()?' selected':'')+'>'+n+'</option>';});$('mon').innerHTML=h;})();
+$('go1').onclick=function(){
+  if(!$('by').value.trim())return msg('m1','আপনার নাম লিখুন।');
+  call('atlInfo',{sec:SEC,code:$('code').value.trim()},function(r){
+    G=r;try{localStorage.setItem('atl_by',$('by').value.trim());localStorage.setItem('atl_code_'+SEC,$('code').value.trim());}catch(e){}
+    $('ttl').textContent=r.title||'';
+    $('cls').innerHTML='<option value="">— Class বাছুন —</option>'+r.groups.map(function(g){return '<option value="'+esc(g.key)+'">'+esc(g.className)+' · '+esc(g.residence)+' ('+g.count+')</option>';}).join('');
+    $('c1').classList.add('hid');$('c2').classList.remove('hid');
+  },'m1',this);
+};
+$('go2').onclick=function(){
+  if(!$('cls').value)return msg('m2','Class বাছুন।');
+  var a={sec:SEC,code:$('code').value.trim(),key:$('cls').value,year:+$('yr').value,month:+$('mon').value};
+  call('atlRosterGet',a,function(r){R=r;R.a=a;draw();},'m2',this);
+};
+function draw(){
+  var mn=MN[R.a.month-1];
+  $('info').textContent=R.className+' · '+R.residence+' — '+mn+' '+R.a.year+' ('+R.days+' দিন) · '+R.students.length+' জন'+(R.pending?' · আগে পাঠানো ('+R.pending.by+', '+R.pending.when+') — বদলে আবার Submit করা যাবে':'');
+  $('tb').innerHTML=R.students.map(function(s,i){
+    return '<tr><td class="pic"><span id="ph'+i+'">'+esc((s.name||'?').charAt(0))+'</span></td><td><b>'+esc(s.name)+'</b></td><td class="hm">'+esc(R.className)+'</td><td class="hm">'+R.a.year+'</td><td class="hm">'+mn+'</td>'+
+      '<td><input class="pr" type="number" inputmode="numeric" min="0" max="'+R.days+'" data-i="'+i+'" value="'+esc(s.p)+'"></td><td class="ab" id="ab'+i+'"></td></tr>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('input.pr'),function(e){e.oninput=function(){ab(e);};ab(e);
+    e.onkeydown=function(ev){if(ev.key==='Enter'){var n=document.querySelector('input.pr[data-i="'+(+e.dataset.i+1)+'"]');if(n){n.focus();n.select();}else $('send').focus();}};});
+  $('c3').classList.remove('hid');msg('m3','');
+  photos();
+}
+function ab(e){var v=e.value.trim(),n=Number(v),bad=v!==''&&!(n>=0&&n<=R.days&&Math.floor(n)===n);e.classList.toggle('bad',bad);
+  $('ab'+e.dataset.i).textContent=(v===''||bad)?'':String(R.days-n);}
+function photos(){
+  var ids=R.students.map(function(s,i){return s.photo?i:-1;}).filter(function(i){return i>=0;});
+  (function next(){if(!ids.length)return;var part=ids.splice(0,8);
+    google.script.run.withSuccessHandler(function(r){part.forEach(function(i){var u=r&&r.map&&r.map[R.students[i].id];if(u){var sp=$('ph'+i);if(sp)sp.outerHTML='<img id="ph'+i+'" src="'+u+'">';}});next();}).withFailureHandler(function(){})
+      .atlPhotos({sec:SEC,code:R.a.code,ids:part.map(function(i){return R.students[i].id;})});})();
+}
+$('send').onclick=function(){
+  var c={},miss=0,bad=0;
+  Array.prototype.forEach.call(document.querySelectorAll('input.pr'),function(e){var v=e.value.trim();if(v==='')miss++;else if(e.classList.contains('bad'))bad++;c[R.students[+e.dataset.i].id]=v;});
+  if(bad)return msg('m3','লাল ঘরে ভুল সংখ্যা — ০ থেকে '+R.days+' লিখুন।');
+  if(miss)return msg('m3',miss+' জনের Present লেখা হয়নি।');
+  if(!confirm(MN[R.a.month-1]+' '+R.a.year+' — '+R.className+' এর Attendance পাঠাবেন?'))return;
+  var a={sec:SEC,code:R.a.code,key:R.a.key,year:R.a.year,month:R.a.month,by:$('by').value.trim(),counts:c};
+  call('atlSubmit',a,function(r){msg('m3',r.message,true);},'m3',this);
+};
+gate();
+</script></body></html>
