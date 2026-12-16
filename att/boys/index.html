@@ -21,8 +21,10 @@ td input.pr.bad{border-color:#dc2626;background:#fee2e2}
 td.ab{font-weight:700;color:#b91c1c}
 .sub{text-align:center;padding:14px 0 4px}
 .hid{display:none}
+tr.grp td{background:#e6f4f1;color:#0f766e;font-weight:800;padding:7px 8px;border-bottom:2px solid #99d5cb}
+td.ct{font-size:13px;color:#475569}
 .note{font-size:13px;color:#64748b;margin-top:6px}
-@media(max-width:640px){th.hm,td.hm{display:none}}
+@media(max-width:640px){th.hm,td.hm{display:none}td,th{padding:7px 5px}td.pic img,td.pic span{width:36px;height:36px;line-height:36px;font-size:15px}td input.pr{width:62px}}
 </style></head><body><div id="gate" class="w" style="display:none;text-align:center;padding-top:10vh"></div><div class="w" id="app" style="display:none">
 <div class="hd"><h1>📝 Student Attendance — <span id="secT"></span></h1><div id="ttl"></div></div>
 <div class="card" id="c1">
@@ -43,7 +45,7 @@ td.ab{font-weight:700;color:#b91c1c}
 <div class="card hid" id="c3">
   <div id="info" style="font-weight:700"></div>
   <div class="note">প্রত্যেক ছাত্র এই মাসে কত দিন উপস্থিত ছিল (Present) সেই সংখ্যাটা লিখুন — Absent নিজে থেকে হিসেব হবে।</div>
-  <div class="tw"><table><thead><tr><th>Picture</th><th>Student Name</th><th class="hm">Class</th><th class="hm">Year</th><th class="hm">Month</th><th>Present</th><th>Absent</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="tw"><table><thead><tr><th>Picture</th><th>Student Name</th><th class="hm">Category</th><th class="hm">Class</th><th class="hm">Year</th><th class="hm">Month</th><th>Present</th><th>Absent</th></tr></thead><tbody id="tb"></tbody></table></div>
   <div class="sub"><button class="btn" id="send">Submit</button><div class="msg" id="m3"></div></div>
 </div>
 </div>
@@ -125,7 +127,7 @@ $('go1').onclick=function(){
   call('atlInfo',{sec:SEC,code:$('code').value.trim()},function(r){
     G=r;try{localStorage.setItem('atl_by',$('by').value.trim());localStorage.setItem('atl_code_'+SEC,$('code').value.trim());}catch(e){}
     $('ttl').textContent=r.title||'';
-    $('cls').innerHTML='<option value="">— Class বাছুন —</option>'+r.groups.map(function(g){return '<option value="'+esc(g.key)+'">'+esc(g.className)+' · '+esc(g.residence)+' ('+g.count+')</option>';}).join('');
+    $('cls').innerHTML='<option value="">— Class বাছুন —</option>'+r.groups.map(function(g){return '<option value="'+esc(g.key)+'">Class '+esc(g.className)+' ('+g.count+' জন)</option>';}).join('');
     $('c1').classList.add('hid');$('c2').classList.remove('hid');
   },'m1',this);
 };
@@ -136,9 +138,11 @@ $('go2').onclick=function(){
 };
 function draw(){
   var mn=MN[R.a.month-1];
-  $('info').textContent=R.className+' · '+R.residence+' — '+mn+' '+R.a.year+' ('+R.days+' দিন) · '+R.students.length+' জন'+(R.pending?' · আগে পাঠানো ('+R.pending.by+', '+R.pending.when+') — বদলে আবার Submit করা যাবে':'');
+  $('info').textContent='Class '+R.className+' — '+mn+' '+R.a.year+' ('+R.days+' দিন) · '+R.students.length+' জন'+(R.pending?' · আগে পাঠানো ('+R.pending.by+', '+R.pending.when+') — বদলে আবার Submit করা যাবে':'');
+  var last=null,cn={};R.students.forEach(function(s){cn[s.cat]=(cn[s.cat]||0)+1;});
   $('tb').innerHTML=R.students.map(function(s,i){
-    return '<tr><td class="pic"><span id="ph'+i+'">'+esc((s.name||'?').charAt(0))+'</span></td><td><b>'+esc(s.name)+'</b></td><td class="hm">'+esc(R.className)+'</td><td class="hm">'+R.a.year+'</td><td class="hm">'+mn+'</td>'+
+    var gh='';if(s.cat!==last){last=s.cat;gh='<tr class="grp"><td colspan="8">'+esc(s.cat||'—')+' ('+cn[s.cat]+' জন)</td></tr>';}
+    return gh+'<tr><td class="pic"><span id="ph'+i+'">'+esc((s.name||'?').charAt(0))+'</span></td><td><b>'+esc(s.name)+'</b></td><td class="ct hm">'+esc(s.cat)+'</td><td class="hm">'+esc(R.className)+'</td><td class="hm">'+R.a.year+'</td><td class="hm">'+mn+'</td>'+
       '<td><input class="pr" type="number" inputmode="numeric" min="0" max="'+R.days+'" data-i="'+i+'" value="'+esc(s.p)+'"></td><td class="ab" id="ab'+i+'"></td></tr>';
   }).join('');
   Array.prototype.forEach.call(document.querySelectorAll('input.pr'),function(e){e.oninput=function(){ab(e);};ab(e);
@@ -159,7 +163,7 @@ $('send').onclick=function(){
   Array.prototype.forEach.call(document.querySelectorAll('input.pr'),function(e){var v=e.value.trim();if(v==='')miss++;else if(e.classList.contains('bad'))bad++;c[R.students[+e.dataset.i].id]=v;});
   if(bad)return msg('m3','লাল ঘরে ভুল সংখ্যা — ০ থেকে '+R.days+' লিখুন।');
   if(miss)return msg('m3',miss+' জনের Present লেখা হয়নি।');
-  if(!confirm(MN[R.a.month-1]+' '+R.a.year+' — '+R.className+' এর Attendance পাঠাবেন?'))return;
+  if(!confirm(MN[R.a.month-1]+' '+R.a.year+' — Class '+R.className+' এর Attendance পাঠাবেন?'))return;
   var a={sec:SEC,code:R.a.code,key:R.a.key,year:R.a.year,month:R.a.month,by:$('by').value.trim(),counts:c};
   call('atlSubmit',a,function(r){msg('m3',r.message,true);},'m3',this);
 };
