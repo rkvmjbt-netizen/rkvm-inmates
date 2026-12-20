@@ -1,6 +1,6 @@
 /* Attendance অ্যাপ — Service Worker (Install-এর জন্য দরকার) */
-const CACHE='rkvm-att-boys-v3';
-const FILES=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png'];
+const CACHE='rkvm-att-boys-v4';
+const FILES=['./','./index.html','./manifest.json','./att2-192.png','./att2-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES).catch(()=>{})).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('rkvm-att-boys-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;
